@@ -1,5 +1,6 @@
 "use strict";
-var SB_URL = "https://uxrukjrspikamezkcnkp.supabase.co", SB_KEY = "sb_publishable_3LPt-0zM3j2jPJpalf-_tg_P-RSCwH3", BUCKET = "product-images", CACHE = "rq_cache_v2", LAST = "rq_last_order";
+var C = window.RQ_CONFIG || {};
+var SB_URL = C.SB_URL || "", SB_KEY = C.SB_KEY || "", BUCKET = "product-images", CACHE = "rq_cache_v2", LAST = "rq_last_order";
 var CATS = [["الكل","🛍️"],["تيشيرتات","👕"],["بناطيل","👖"],["ترنجات","🏃"],["جاكيتات","🧥"],["أحذية","👟"],["إكسسوارات","🧢"]];
 var COL = ["#dfe7f5","#f5e6df","#e2f0e3","#efe3f5","#f5f0d9","#dcecef"];
 var GOVS = ["القاهرة","الجيزة","الإسكندرية","الدقهلية","البحر الأحمر","البحيرة","الفيوم","الغربية","الإسماعيلية","المنوفية","المنيا","القليوبية","الوادي الجديد","السويس","الشرقية","أسوان","أسيوط","بني سويف","بورسعيد","دمياط","جنوب سيناء","كفر الشيخ","مطروح","الأقصر","قنا","شمال سيناء","سوهاج"];
@@ -547,6 +548,13 @@ $("lvo").onclick = doVerify;
 $("lp").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
 $("lc").addEventListener("keydown", function (e) { if (e.key === "Enter") doVerify(); });
 window.addEventListener("hashchange", checkHash);
+
+/* ---------- brand / theme from config.js ---------- */
+if (C.ACCENT) document.documentElement.style.setProperty("--yl", C.ACCENT);
+if (C.ACCENT2) document.documentElement.style.setProperty("--or", C.ACCENT2);
+if (C.BRAND) document.title = C.BRAND + " | متجر ملابس";
+if (C.PHONE && /^[0-9]{11}$/.test(C.PHONE)) $("fph").textContent = C.PHONE;
+if (C.BRAND) $("fbr").textContent = C.BRAND;
 
 /* ---------- start ---------- */
 if (sb) {
