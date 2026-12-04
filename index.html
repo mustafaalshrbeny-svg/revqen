@@ -8,12 +8,12 @@
 <link rel="apple-touch-icon" href="favicon.png">
 <meta name="description" content="RAVQEN — متجر ملابس عصري: تيشيرتات وبناطيل وجاكيتات وأحذية بأسعار مناسبة. اطلب أونلاين والدفع عند الاستلام أو فودافون كاش.">
 <meta name="theme-color" content="#0b0b0b">
-<link rel="canonical" href="https://mustafaalshrbeny-svg.github.io/revqen/">
+<link rel="canonical" href="https://revqen.mustafaalshrbeny.workers.dev/">
 <meta property="og:type" content="website"><meta property="og:locale" content="ar_EG">
 <meta property="og:title" content="RAVQEN | متجر ملابس"><meta property="og:description" content="أحدث الملابس بأسعار مناسبة — اطلب أونلاين والدفع عند الاستلام.">
-<meta property="og:url" content="https://mustafaalshrbeny-svg.github.io/revqen/"><meta property="og:image" content="https://mustafaalshrbeny-svg.github.io/revqen/logo.png">
+<meta property="og:url" content="https://revqen.mustafaalshrbeny.workers.dev/"><meta property="og:image" content="https://revqen.mustafaalshrbeny.workers.dev/logo.png">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"RAVQEN","url":"https://mustafaalshrbeny-svg.github.io/revqen/","logo":"https://mustafaalshrbeny-svg.github.io/revqen/logo.png","telephone":"+201206930511","areaServed":"EG","paymentAccepted":"Cash, Vodafone Cash"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"RAVQEN","url":"https://revqen.mustafaalshrbeny.workers.dev/","logo":"https://revqen.mustafaalshrbeny.workers.dev/logo.png","telephone":"+201206930511","areaServed":"EG","paymentAccepted":"Cash, Vodafone Cash"}</script>
 <title>RAVQEN | متجر ملابس</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&amp;display=swap" rel="stylesheet">
 <style>
@@ -125,6 +125,14 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
 .price{font-size:19px}.add,.buy{transition:filter .15s}.add:hover,.buy:hover{filter:brightness(.93)}
 .sk{color:#ddd}.fl{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:8px}.fl a{color:#ddd;text-decoration:underline;font-size:13px}
 @media (max-width:480px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.p{padding:8px}.top{gap:6px}.logo{height:38px}}
+#pv{position:fixed;inset:0;background:var(--bg);z-index:35;overflow-y:auto;display:none;padding-top:env(safe-area-inset-top,0px)}#pv.open{display:block}
+.pvw{max-width:1000px;margin:0 auto;padding:12px}.pvg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media (max-width:700px){.pvg{grid-template-columns:1fr}}
+#pmain,.noimg{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:90px}
+.ths{display:flex;gap:6px;margin-top:8px;overflow-x:auto;flex-wrap:wrap}.th{width:62px;height:62px;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer}.th.on{border-color:var(--or)}
+.gi{display:flex;flex-direction:column;gap:3px;align-items:center}.gi button{padding:2px 8px!important;font-size:11px!important}
+.spec{width:100%;border-collapse:collapse;font-size:14px}.spec td{padding:6px 8px;border-bottom:1px solid var(--bd)}.spec td:first-child{color:var(--mut);width:32%}
+.pvbox:hover{transform:none;box-shadow:none}[data-o]{cursor:pointer}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.sc{background:var(--card);border-radius:10px;overflow:hidden;border:1px solid var(--bd)}.sc .img{aspect-ratio:1;height:auto;border-radius:0}.sc .t{padding:6px 8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -161,6 +169,8 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
   <button class="sk" id="trkf">تتبّع طلبك</button>
   <div class="fl"><a href="policy.html#shipping">الشحن والدفع</a><a href="policy.html#returns">الاستبدال والاسترجاع</a><a href="policy.html#privacy">الخصوصية</a></div>
 </footer>
+
+<div id="pv"><div class="pvw"><button class="sm" id="pvx">← رجوع للمتجر</button><div id="pvc"></div></div></div>
 
 <div id="drawer"><div class="panel">
   <button class="x" id="cx" aria-label="إغلاق">✕</button>
@@ -235,7 +245,8 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
     <input id="fo" type="number" inputmode="decimal" placeholder="السعر قبل الخصم (اختياري — لعمل عرض)" min="1" max="1000000">
     <input id="fz" placeholder="المقاسات مفصولة بفاصلة (مثال: S, M, L, XL)" maxlength="150">
     <input id="fk" placeholder="الألوان مفصولة بفاصلة (مثال: أسود, أبيض, زيتي)" maxlength="150">
-    <label>📷 صورة المنتج (من المعرض):</label><input id="ff" type="file" accept="image/*"><small id="fimg"></small>
+    <textarea id="fd" class="fld" rows="4" maxlength="1500" placeholder="وصف ومواصفات المنتج (الخامة، القصّة، العناية بالغسيل...)"></textarea>
+    <label>📷 صور المنتج (حتى 8، الأولى هي الرئيسية):</label><input id="ff" type="file" accept="image/*" multiple><div id="fgal" class="ths"></div><small id="fimg"></small>
     <button id="fsave" class="add">إضافة المنتج</button> <button id="fcancel" hidden>إلغاء التعديل</button>
   </div>
   <strong>العروض وإعدادات المتجر</strong>

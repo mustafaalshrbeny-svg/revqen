@@ -21,7 +21,7 @@ function money(n) { return (Math.round(n * 100) / 100) + " ج.م"; }
 
 /* ---------- state ---------- */
 var D = { ann: "", t: "", s: "", bg: "", ship: 0, vf: "", products: [] };
-var cat = "الكل", q = "", gen = "", cart = {}, eid = null, imgBlob = null, bgBlob = null;
+var cat = "الكل", q = "", gen = "", cart = {}, eid = null, gal = [], newB = [], bgBlob = null;
 var isAdmin = false, idleT = null, factorId = null, pollT = null, OR = [], ofilter = "all", lastOrder = null;
 var sb = null;
 try { if (/^https:\/\//.test(SB_URL) && window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) { sb = null; }
@@ -31,7 +31,8 @@ function clean(p) {
   return {
     id: String(p.id), n: String(p.n || ""), c: String(p.c || ""), g: p.g || "u",
     z: Array.isArray(p.z) ? p.z : [], k: Array.isArray(p.k) ? p.k : [],
-    p: +p.p || 0, o: +p.o || 0, i: (p.i && PATH_RE.test(p.i)) ? p.i : "", so: +p.so || 0
+    p: +p.p || 0, o: +p.o || 0, i: (p.i && PATH_RE.test(p.i)) ? p.i : "", so: +p.so || 0,
+    d: String(p.d || "").slice(0, 1500), im: (Array.isArray(p.im) ? p.im : []).filter(function (x) { return PATH_RE.test(x); }).slice(0, 8)
   };
 }
 function cleanSite(s) {
@@ -45,7 +46,7 @@ function mapRows(rows, st) {
     ann: (st && st.announcement) || "", t: (st && st.hero_title) || "", s: (st && st.hero_subtitle) || "",
     bg: st && st.hero_image_path, ship: st && st.shipping_fee, vf: st && st.vodafone_cash_number,
     products: (rows || []).map(function (r) {
-      return clean({ id: r.id, n: r.name, c: r.category, g: r.gender, z: r.sizes, k: r.colors, p: r.price, o: r.old_price, i: r.image_path, so: r.sort_order });
+      return clean({ id: r.id, n: r.name, c: r.category, g: r.gender, z: r.sizes, k: r.colors, p: r.price, o: r.old_price, i: r.image_path, so: r.sort_order, d: r.description, im: r.images });
     })
   });
 }
@@ -93,10 +94,10 @@ function render() {
   D.products.forEach(function (p, i) {
     if ((cat != "الكل" && p.c != cat) || (q && p.n.indexOf(q) < 0) || (gen && p.g != "u" && p.g != gen)) return;
     var off = p.o > p.p, u = imgUrl(p.i);
-    h += '<div class="p" data-id="' + esc(p.id) + '"><div class="img" style="background:' + COL[i % 6] + '">' +
+    h += '<div class="p" data-id="' + esc(p.id) + '"><div class="img" data-o="' + esc(p.id) + '" style="background:' + COL[i % 6] + '">' +
       (off ? '<span class="bdg">-' + Math.round((1 - p.p / p.o) * 100) + "%</span>" : "") +
       (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span style="font-size:64px">' + icon(p.c) + "</span>") +
-      "</div><h3>" + esc(p.n) + "</h3>" +
+      "</div><h3 data-o=\"" + esc(p.id) + "\">" + esc(p.n) + "</h3>" +
       (p.g && p.g != "u" ? '<div class="tag">' + (p.g == "m" ? "رجالي" : "حريمي") + "</div>" : "") +
       '<div class="stars">★★★★☆</div><div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" + ox(p) +
       '<button class="add" data-a="' + esc(p.id) + '">أضف للسلة</button>' +
@@ -244,6 +245,30 @@ async function trackOrder() {
   b.disabled = false;
 }
 
+/* ---------- product page ---------- */
+function hidePV() { $("pv").classList.remove("open"); document.body.style.overflow = ""; if (C.BRAND) document.title = C.BRAND + " | متجر ملابس"; }
+function closePV() { history.replaceState(null, "", location.pathname + location.search); hidePV(); }
+function showProduct(id) {
+  var p = find(id); if (!p) { hidePV(); return; }
+  var im = p.im.length ? p.im : (p.i ? [p.i] : []), off = p.o > p.p, gv = { m: "رجالي", f: "حريمي", u: "للجنسين" };
+  var main = im[0] ? '<img id="pmain" src="' + esc(imgUrl(im[0])) + '" alt="">' : '<div class="noimg">' + icon(p.c) + "</div>";
+  var th = im.length > 1 ? '<div class="ths">' + im.map(function (x, k) { return '<img class="th' + (k ? "" : " on") + '" data-th="' + esc(imgUrl(x)) + '" src="' + esc(imgUrl(x)) + '" alt="">'; }).join("") + "</div>" : "";
+  var rows = [["القسم", p.c], ["الفئة", gv[p.g] || ""], ["المقاسات", p.z.join(" • ")], ["الألوان", p.k.join(" • ")]].filter(function (r) { return r[1]; });
+  var sug = D.products.filter(function (x) { return x.id !== p.id; }).map(function (x) { return { x: x, s: (x.c === p.c ? 2 : 0) + (x.g === p.g || x.g === "u" || p.g === "u" ? 1 : 0) }; })
+    .sort(function (a, b) { return b.s - a.s; }).slice(0, 6).map(function (o, k) {
+      var u = imgUrl(o.x.i);
+      return '<div class="sc" data-o="' + esc(o.x.id) + '"><div class="img" style="background:' + COL[k % 6] + '">' + (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span>' + icon(o.x.c) + "</span>") + '</div><div class="t">' + esc(o.x.n) + "<br><b>" + o.x.p + " ج.م</b></div></div>";
+    }).join("");
+  $("pvc").innerHTML = '<div class="pvg"><div>' + main + th + '</div><div class="p pvbox" data-id="' + esc(p.id) + '"><h1 style="font-size:22px;margin:0">' + esc(p.n) + '</h1><div class="stars">★★★★☆</div><div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" +
+    (p.d ? '<p style="margin:6px 0">' + esc(p.d).replace(/\n/g, "<br>") + "</p>" : "") +
+    '<table class="spec">' + rows.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>" + ox(p) +
+    '<button class="add" data-a="' + esc(p.id) + '">أضف للسلة</button><button class="buy" data-b="' + esc(p.id) + '">اشترِ الآن</button></div></div>' +
+    (sug ? '<h2>قد يعجبك أيضاً</h2><div class="sg">' + sug + "</div>" : "");
+  document.title = p.n + " | " + (C.BRAND || "");
+  $("pv").classList.add("open"); $("pv").scrollTop = 0; document.body.style.overflow = "hidden";
+}
+function route() { var m = /^#p-([0-9a-f-]{36})$/i.exec(location.hash); if (m) showProduct(m[1]); else hidePV(); }
+
 /* ---------- admin: products & settings ---------- */
 function note(t, good) { var m = $("msg"); m.textContent = t; m.className = good ? "ok" : "err"; m.hidden = false; }
 function lst(s) {
@@ -255,9 +280,9 @@ function arender() {
   }).join("") || '<div class="empty">مفيش منتجات</div>';
 }
 function clearForm() {
-  eid = null; imgBlob = null;
-  ["fn", "fp", "fo", "ff", "fz", "fk"].forEach(function (i) { $(i).value = ""; });
-  $("fimg").textContent = ""; $("fsave").textContent = "إضافة المنتج"; $("fcancel").hidden = true;
+  eid = null; gal = []; newB = [];
+  ["fn", "fp", "fo", "ff", "fz", "fk", "fd"].forEach(function (i) { $(i).value = ""; });
+  $("fimg").textContent = ""; galRender(); $("fsave").textContent = "إضافة المنتج"; $("fcancel").hidden = true;
 }
 function shrink(f, w, qa) {
   return new Promise(function (ok, no) {
@@ -296,11 +321,13 @@ async function saveProduct() {
   if (!(p > 0 && p <= 1000000)) { note("السعر غير صحيح"); return; }
   if (o && !(o > p && o <= 1000000)) { note("السعر قبل الخصم لازم يكون أكبر من السعر الحالي"); return; }
   var b = $("fsave"); b.disabled = true; $("msg").hidden = true;
-  var newPath = null;
+  var ups = [];
   try {
     var old = eid ? find(eid) : null;
     var row = { name: n, category: $("fc").value, gender: $("fg").value, sizes: lst($("fz").value), colors: lst($("fk").value), price: p, old_price: o || null };
-    if (imgBlob) { newPath = await uploadImg(imgBlob, "products"); row.image_path = newPath; }
+    if (gal.length + newB.length > 8) throw new Error("الحد الأقصى 8 صور");
+    for (var bi = 0; bi < newB.length; bi++) ups.push(await uploadImg(newB[bi], "products"));
+    var imgs = gal.concat(ups); row.images = imgs; row.image_path = imgs[0] || null; row.description = $("fd").value.trim().slice(0, 1500);
     var r;
     if (eid) r = await sb.from("products").update(row).eq("id", eid);
     else {
@@ -309,10 +336,10 @@ async function saveProduct() {
       r = await sb.from("products").insert(row);
     }
     if (r.error) throw r.error;
-    if (old && newPath && old.i) removeImg(old.i);
+    if (old) old.im.concat(old.i ? [old.i] : []).forEach(function (x) { if (imgs.indexOf(x) < 0) removeImg(x); });
     clearForm(); await load(); note("تم الحفظ ✓", true);
   } catch (e) {
-    if (newPath) removeImg(newPath);
+    ups.forEach(removeImg);
     note(errMsg(e));
   }
   b.disabled = false;
@@ -481,6 +508,11 @@ document.addEventListener("click", function (e) {
   if (isAdmin) armIdle();
   if (d.g !== undefined && d.g !== "") { gen = d.g == "x" ? "" : d.g; render(); }
   if (d.c) { cat = d.c; render(); window.scrollTo({ top: document.querySelector("main").offsetTop - 60, behavior: "smooth" }); }
+  var op = e.target.closest && e.target.closest("[data-o]");
+  if (op) location.hash = "p-" + op.dataset.o;
+  if (d.th) { $("pmain").src = d.th; Array.prototype.forEach.call(document.querySelectorAll(".th[data-th]"), function (t) { t.classList.toggle("on", t === e.target); }); }
+  if (d.gx !== undefined) { gal.splice(+d.gx, 1); galRender(); }
+  if (d.gm !== undefined) { gal.unshift(gal.splice(+d.gm, 1)[0]); galRender(); }
   if (d.a) addToCart(d.a, e.target.closest(".p"));
   if (d.b) { if (addToCart(d.b, e.target.closest(".p"))) openCheckout(); }
   if (d.p) { if (cart[d.p] < 20) cart[d.p]++; cartRender(); }
@@ -496,11 +528,11 @@ document.addEventListener("click", function (e) {
   }
   if (d.e) {
     var p = find(d.e); if (!p) return;
-    eid = p.id; imgBlob = null;
+    eid = p.id; gal = (p.im.length ? p.im : (p.i ? [p.i] : [])).slice(); newB = [];
     $("fn").value = p.n; $("fc").value = p.c; $("fg").value = p.g || "u";
     $("fz").value = p.z.join(", "); $("fk").value = p.k.join(", ");
     $("fp").value = p.p; $("fo").value = p.o || "";
-    $("fimg").textContent = p.i ? "الصورة الحالية هتفضل لو ما رفعتش جديدة" : "";
+    $("fd").value = p.d || ""; galRender(); $("fimg").textContent = "";
     $("fsave").textContent = "حفظ التعديل"; $("fcancel").hidden = false;
     $("ad").querySelector(".panel").scrollTop = 0;
   }
@@ -530,11 +562,18 @@ $("fsave").onclick = saveProduct;
 $("fss").onclick = saveSettings;
 $("bk").onclick = backup;
 $("ff").onchange = async function () {
-  var f = this.files[0]; if (!f) return;
-  $("fimg").textContent = "جاري تجهيز الصورة...";
-  try { imgBlob = await shrink(f, 800, 0.78); $("fimg").textContent = "تم اختيار الصورة ✓"; }
-  catch (e) { imgBlob = null; $("fimg").textContent = "الصورة دي ماينفعش، جرب غيرها"; }
+  var fs = Array.prototype.slice.call(this.files || []);
+  if (!fs.length) return;
+  if (gal.length + newB.length + fs.length > 8) { $("fimg").textContent = "الحد الأقصى 8 صور للمنتج"; this.value = ""; return; }
+  $("fimg").textContent = "جاري تجهيز الصور...";
+  try { for (var k = 0; k < fs.length; k++) newB.push(await shrink(fs[k], 800, 0.78)); galRender(); }
+  catch (e) { $("fimg").textContent = "إحدى الصور ماينفعش، جرب غيرها"; }
+  this.value = "";
 };
+function galRender() {
+  $("fgal").innerHTML = gal.map(function (x, k) { return '<span class="gi"><img class="th" src="' + esc(imgUrl(x)) + '" alt=""><button data-gm="' + k + '">' + (k ? "⭐ رئيسية" : "الرئيسية") + '</button><button data-gx="' + k + '">✕</button></span>'; }).join("");
+  $("fimg").textContent = newB.length ? "+" + newB.length + " صورة جديدة هتترفع عند الحفظ" : "";
+}
 $("fbg").onchange = async function () {
   var f = this.files[0]; if (!f) return;
   try { bgBlob = await shrink(f, 1600, 0.74); note("تم اختيار الخلفية — اضغط «حفظ الإعدادات»", true); }
@@ -547,7 +586,8 @@ $("lgo").onclick = doLogin;
 $("lvo").onclick = doVerify;
 $("lp").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
 $("lc").addEventListener("keydown", function (e) { if (e.key === "Enter") doVerify(); });
-window.addEventListener("hashchange", checkHash);
+$("pvx").onclick = closePV;
+window.addEventListener("hashchange", function () { checkHash(); route(); });
 
 /* ---------- brand / theme from config.js ---------- */
 if (C.ACCENT) document.documentElement.style.setProperty("--yl", C.ACCENT);
@@ -560,4 +600,4 @@ if (C.BRAND) $("fbr").textContent = C.BRAND;
 if (sb) {
   sb.auth.onAuthStateChange(function () { setTimeout(evalSession, 0); });
 }
-load().then(function () { evalSession().then(function () { checkHash(); }); });
+load().then(function () { route(); evalSession().then(function () { checkHash(); }); });
