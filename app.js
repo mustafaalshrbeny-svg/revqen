@@ -35,7 +35,9 @@ function clean(p) {
     d: String(p.d || "").slice(0, 1500), im: (Array.isArray(p.im) ? p.im : []).filter(function (x) { return PATH_RE.test(x); }).slice(0, 8)
   };
 }
+function hu(u) { return /^https:\/\/[^\s]{3,300}$/.test(u || "") ? u : ""; }
 function cleanSite(s) {
+  s.fb = hu(s.fb); s.ig = hu(s.ig); s.tk = hu(s.tk); s.addr = String(s.addr || "").slice(0, 200);
   s.ship = Math.min(10000, Math.max(0, +s.ship || 0));
   s.vf = PHONE_RE.test(s.vf || "") ? s.vf : "";
   s.bg = (s.bg && PATH_RE.test(s.bg)) ? s.bg : "";
@@ -45,6 +47,7 @@ function mapRows(rows, st) {
   return cleanSite({
     ann: (st && st.announcement) || "", t: (st && st.hero_title) || "", s: (st && st.hero_subtitle) || "",
     bg: st && st.hero_image_path, ship: st && st.shipping_fee, vf: st && st.vodafone_cash_number,
+    fb: st && st.facebook_url, ig: st && st.instagram_url, tk: st && st.tiktok_url, addr: st && st.address,
     products: (rows || []).map(function (r) {
       return clean({ id: r.id, n: r.name, c: r.category, g: r.gender, z: r.sizes, k: r.colors, p: r.price, o: r.old_price, i: r.image_path, so: r.sort_order, d: r.description, im: r.images });
     })
@@ -112,6 +115,10 @@ function render() {
   $("ann").textContent = D.ann || ""; $("ann").hidden = !D.ann;
   $("heroT").textContent = D.t; $("heroP").textContent = D.s;
   $("rdv").hidden = !D.vf;
+  [["fbk", "fb", "FACEBOOK"], ["ins", "ig", "INSTAGRAM"], ["tkt", "tk", "TIKTOK"]].forEach(function (s) {
+    var u = hu(D[s[1]] || C[s[2]]); $(s[0]).hidden = !u; if (u) $(s[0]).href = u;
+  });
+  var ad = D.addr || C.ADDRESS || ""; $("fad").textContent = ad; $("fad").hidden = !ad;
 }
 function cartLines() {
   var out = [];
@@ -245,6 +252,42 @@ async function trackOrder() {
   b.disabled = false;
 }
 
+/* ---------- reviews ---------- */
+var RV_COLS = "id,product_id,reviewer_name,rating,comment,created_at", rvRate = 0;
+function stars(n) { return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n); }
+async function loadReviews(pid) {
+  if (!sb || !$("rvl")) return;
+  try {
+    var r = await sb.from("reviews").select(RV_COLS).eq("product_id", pid).order("created_at", { ascending: false }).limit(50);
+    if (r.error) throw r.error;
+    if (!$("rvl") || $("rvl").dataset.pid !== pid) return;
+    var l = r.data || [], avg = l.length ? l.reduce(function (s, x) { return s + x.rating; }, 0) / l.length : 0;
+    $("rvh").textContent = l.length ? "⭐ " + avg.toFixed(1) + " من 5 (" + l.length + " تقييم)" : "لسه مفيش تقييمات — كن أول من يقيّم بعد استلام طلبك";
+    $("rvl").innerHTML = l.map(function (x) {
+      var dt = ""; try { dt = new Date(x.created_at).toLocaleDateString("ar-EG"); } catch (e) {}
+      return '<div class="rv"><div><b>' + esc(x.reviewer_name) + '</b> <span class="vb">✓ مشتري موثّق</span> <small>' + esc(dt) + '</small></div><div class="stars">' + stars(x.rating) + "</div>" + (x.comment ? "<p>" + esc(x.comment) + "</p>" : "") + "</div>";
+    }).join("");
+  } catch (e) { if ($("rvh")) $("rvh").textContent = ""; }
+}
+async function sendReview() {
+  var pid = $("rvl").dataset.pid, nm = $("rvn").value.trim(), cm = $("rvt").value.trim(), no = $("rvo").value.trim().toUpperCase(), ph = normPhone($("rvp").value), m = $("rvm");
+  m.className = "err";
+  if (!rvRate) { m.textContent = "اختار عدد النجوم"; return; }
+  if (nm.length < 2) { m.textContent = "اكتب اسمك"; return; }
+  if (!/^RQ-[0-9A-F]{8}$/.test(no) || !PHONE_RE.test(ph)) { m.textContent = "اكتب رقم الطلب ورقم الموبايل صح"; return; }
+  if (!sb) { m.textContent = "الخدمة غير متاحة الآن"; return; }
+  var b = $("rvsend"); b.disabled = true; m.textContent = "";
+  try {
+    var r = await sb.rpc("add_review", { p_product: pid, p_name: nm, p_rating: rvRate, p_comment: cm, p_order_no: no, p_phone: ph });
+    if (r.error) throw r.error;
+    $("rvf").hidden = true; rvRate = 0; m.className = "ok"; m.textContent = "شكراً! تم إضافة تقييمك ✓"; loadReviews(pid);
+  } catch (e) {
+    var s = (e && e.message) || "";
+    m.textContent = /not_done/.test(s) ? "التقييم متاح بعد استلام الطلب (حالته «تم»)" : /already/.test(s) ? "قيّمت المنتج ده قبل كده" : /no_order/.test(s) ? "مفيش طلب بالبيانات دي فيه المنتج ده" : "تعذر الإرسال، حاول مرة أخرى";
+  }
+  b.disabled = false;
+}
+
 /* ---------- product page ---------- */
 function hidePV() { $("pv").classList.remove("open"); document.body.style.overflow = ""; if (C.BRAND) document.title = C.BRAND + " | متجر ملابس"; }
 function closePV() { history.replaceState(null, "", location.pathname + location.search); hidePV(); }
@@ -263,8 +306,9 @@ function showProduct(id) {
     (p.d ? '<p style="margin:6px 0">' + esc(p.d).replace(/\n/g, "<br>") + "</p>" : "") +
     '<table class="spec">' + rows.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>" + ox(p) +
     '<button class="add" data-a="' + esc(p.id) + '">أضف للسلة</button><button class="buy" data-b="' + esc(p.id) + '">اشترِ الآن</button></div></div>' +
+    '<h2>التقييمات والتعليقات</h2><div class="cs"><div id="rvh"></div><small id="rvm"></small><button class="sm" data-rvw="1">✍️ اكتب تقييمك</button><div id="rvf" hidden><small>التقييم للعملاء اللي استلموا طلبهم (حالته «تم»). اكتب رقم طلبك وموبايلك للتأكد.</small><div>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="rs" data-rs="' + n + '">★</button>'; }).join("") + '</div><input class="fld" id="rvn" placeholder="اسمك" maxlength="40"><textarea class="fld" id="rvt" rows="3" maxlength="500" placeholder="رأيك في المنتج (اختياري)"></textarea><input class="fld" id="rvo" placeholder="رقم الطلب (RQ-XXXXXXXX)" maxlength="20" dir="ltr"><input class="fld" id="rvp" type="tel" inputmode="tel" placeholder="رقم الموبايل اللي اتطلب بيه" maxlength="14" dir="ltr"><button class="go" id="rvsend">إرسال التقييم</button></div><div id="rvl" data-pid="' + esc(p.id) + '"></div></div>' +
     (sug ? '<h2>قد يعجبك أيضاً</h2><div class="sg">' + sug + "</div>" : "");
-  document.title = p.n + " | " + (C.BRAND || "");
+  document.title = p.n + " | " + (C.BRAND || ""); rvRate = 0; loadReviews(p.id);
   $("pv").classList.add("open"); $("pv").scrollTop = 0; document.body.style.overflow = "hidden";
 }
 function route() { var m = /^#p-([0-9a-f-]{36})$/i.exec(location.hash); if (m) showProduct(m[1]); else hidePV(); }
@@ -358,10 +402,12 @@ async function saveSettings() {
   var ship = +$("fsh").value || 0, vf = $("fvf").value.replace(/\D/g, "");
   if (ship < 0 || ship > 10000) { note("سعر الشحن غير صحيح"); return; }
   if (vf && !PHONE_RE.test(vf)) { note("رقم فودافون كاش غير صحيح (11 رقم يبدأ بـ 01)"); return; }
+  var urls = [$("ffb").value.trim(), $("fig").value.trim(), $("ftk").value.trim()];
+  for (var ui = 0; ui < 3; ui++) if (urls[ui] && !hu(urls[ui])) { note("روابط السوشيال لازم تبدأ بـ https://"); return; }
   var b = $("fss"); b.disabled = true; $("msg").hidden = true;
   var newPath = null;
   try {
-    var row = { id: 1, announcement: $("fa").value.trim().slice(0, 200), hero_title: $("ft").value.trim().slice(0, 120), hero_subtitle: $("fs").value.trim().slice(0, 200), shipping_fee: ship, vodafone_cash_number: vf || null, updated_at: new Date().toISOString() };
+    var row = { id: 1, announcement: $("fa").value.trim().slice(0, 200), hero_title: $("ft").value.trim().slice(0, 120), hero_subtitle: $("fs").value.trim().slice(0, 200), shipping_fee: ship, vodafone_cash_number: vf || null, facebook_url: urls[0] || null, instagram_url: urls[1] || null, tiktok_url: urls[2] || null, address: $("fadr").value.trim().slice(0, 200), updated_at: new Date().toISOString() };
     var oldBg = D.bg;
     if (bgBlob === "reset") row.hero_image_path = null;
     else if (bgBlob) { newPath = await uploadImg(bgBlob, "site"); row.hero_image_path = newPath; }
@@ -396,7 +442,8 @@ async function loadOrders() {
   obadge(); if ($("od").classList.contains("open")) orender();
 }
 function orender() {
-  $("ogn").innerHTML = [["all", "الكل"], ["new", "جديد (" + onew() + ")"], ["done", "تم"], ["cancelled", "ملغي"]].map(function (g) { return '<button class="' + (g[0] == ofilter ? "on" : "") + '" data-of="' + g[0] + '">' + g[1] + "</button>"; }).join("");
+  $("ogn").innerHTML = [["all", "الكل"], ["new", "جديد (" + onew() + ")"], ["done", "تم"], ["cancelled", "ملغي"], ["reviews", "تعليقات"]].map(function (g) { return '<button class="' + (g[0] == ofilter ? "on" : "") + '" data-of="' + g[0] + '">' + g[1] + "</button>"; }).join("");
+  if (ofilter === "reviews") { loadAdminReviews(); return; }
   var list = OR.filter(function (o) { return ofilter === "all" || o.status === ofilter; });
   $("olist").innerHTML = list.map(function (o) {
     var items = (o.order_items || []).map(function (i) {
@@ -417,6 +464,17 @@ function orender() {
       '<div class="sum t"><span>الإجمالي (شامل الشحن ' + money(+o.shipping) + ')</span><span>' + money(+o.total) + "</span></div>" +
       '<div class="row"><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(intl(o.phone)) + "?text=" + encodeURIComponent(msg) + '">💬 واتساب</a><a href="tel:' + esc(o.phone) + '">📞 اتصال</a>' + btns + "</div></div>";
   }).join("") || '<div class="empty">مفيش طلبات</div>';
+}
+async function loadAdminReviews() {
+  if (!isAdmin || !sb) return;
+  try {
+    var r = await sb.from("reviews").select(RV_COLS).order("created_at", { ascending: false }).limit(100);
+    if (r.error) throw r.error;
+    $("olist").innerHTML = (r.data || []).map(function (x) {
+      var p = find(x.product_id);
+      return '<div class="oc"><div><b>' + esc(x.reviewer_name) + "</b> — " + esc(p ? p.n : "") + '</div><div class="stars">' + stars(x.rating) + "</div>" + (x.comment ? "<div>" + esc(x.comment) + "</div>" : "") + '<div class="row"><button class="rj" data-rd="' + esc(x.id) + '">🗑 حذف</button></div></div>';
+    }).join("") || '<div class="empty">مفيش تعليقات</div>';
+  } catch (e) { $("om").textContent = "تعذر تحميل التعليقات"; }
 }
 async function setStatus(id, st) {
   if (!isAdmin || !sb) return;
@@ -513,6 +571,10 @@ document.addEventListener("click", function (e) {
   if (d.th) { $("pmain").src = d.th; Array.prototype.forEach.call(document.querySelectorAll(".th[data-th]"), function (t) { t.classList.toggle("on", t === e.target); }); }
   if (d.gx !== undefined) { gal.splice(+d.gx, 1); galRender(); }
   if (d.gm !== undefined) { gal.unshift(gal.splice(+d.gm, 1)[0]); galRender(); }
+  if (d.rvw) $("rvf").hidden = !$("rvf").hidden;
+  if (d.rs) { rvRate = +d.rs; Array.prototype.forEach.call(document.querySelectorAll(".rs"), function (s) { s.classList.toggle("on", +s.dataset.rs <= rvRate); }); }
+  if (e.target.id === "rvsend") sendReview();
+  if (d.rd) { if (e.target.dataset.sure) { sb.from("reviews").delete().eq("id", d.rd).then(loadAdminReviews); } else { e.target.dataset.sure = "1"; e.target.textContent = "تأكيد الحذف؟"; } }
   if (d.a) addToCart(d.a, e.target.closest(".p"));
   if (d.b) { if (addToCart(d.b, e.target.closest(".p"))) openCheckout(); }
   if (d.p) { if (cart[d.p] < 20) cart[d.p]++; cartRender(); }
@@ -551,7 +613,7 @@ $("dtrk").onclick = function () { $("co").classList.remove("open"); openTrack(la
 $("tkx").onclick = function () { $("tk").classList.remove("open"); };
 $("tgo").onclick = trackOrder;
 $("adm").onclick = function () {
-  $("fa").value = D.ann || ""; $("ft").value = D.t; $("fs").value = D.s; $("fsh").value = D.ship || ""; $("fvf").value = D.vf || "";
+  $("fa").value = D.ann || ""; $("ft").value = D.t; $("fs").value = D.s; $("fsh").value = D.ship || ""; $("fvf").value = D.vf || ""; $("ffb").value = D.fb || ""; $("fig").value = D.ig || ""; $("ftk").value = D.tk || ""; $("fadr").value = D.addr || "";
   $("msg").hidden = true; arender(); $("ad").classList.add("open");
 };
 $("ax").onclick = function () { $("ad").classList.remove("open"); };
@@ -595,6 +657,9 @@ if (C.ACCENT2) document.documentElement.style.setProperty("--or", C.ACCENT2);
 if (C.BRAND) document.title = C.BRAND + " | متجر ملابس";
 if (C.PHONE && /^[0-9]{11}$/.test(C.PHONE)) $("fph").textContent = C.PHONE;
 if (C.BRAND) $("fbr").textContent = C.BRAND;
+[["fbk", "FACEBOOK"], ["ins", "INSTAGRAM"], ["tkt", "TIKTOK"]].forEach(function (s) { var u = C[s[1]]; if (u && /^https:\/\//.test(u)) { $(s[0]).href = u; $(s[0]).hidden = false; } });
+if (C.ADDRESS) { $("fad").textContent = C.ADDRESS; $("fad").hidden = false; }
+$("fcart").onclick = function () { $("drawer").classList.add("open"); };
 
 /* ---------- start ---------- */
 if (sb) {

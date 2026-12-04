@@ -133,6 +133,17 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
 .spec{width:100%;border-collapse:collapse;font-size:14px}.spec td{padding:6px 8px;border-bottom:1px solid var(--bd)}.spec td:first-child{color:var(--mut);width:32%}
 .pvbox:hover{transform:none;box-shadow:none}[data-o]{cursor:pointer}
 .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.sc{background:var(--card);border-radius:10px;overflow:hidden;border:1px solid var(--bd)}.sc .img{aspect-ratio:1;height:auto;border-radius:0}.sc .t{padding:6px 8px;font-size:13px}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;max-width:1200px;margin:0 auto;padding:18px 12px}
+.feat div{background:var(--card);border-radius:12px;padding:12px;text-align:center;box-shadow:0 1px 6px #0002}.feat b{display:block}.feat small{color:var(--mut)}
+.ft{background:var(--hd);color:#ddd;padding:22px 14px calc(16px + env(safe-area-inset-bottom,0px));text-align:start}
+.ftop{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between;max-width:1100px;margin:0 auto;padding-bottom:14px;border-bottom:1px solid #333}
+.ftop img{height:44px}.soc{display:flex;gap:8px}.soc a{border:1px solid #555;color:#fff;text-decoration:none;border-radius:16px;padding:4px 12px;font-size:13px}
+.fad{max-width:1100px;margin:10px auto 0;font-size:14px;color:#bbb}
+.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;max-width:1100px;margin:16px auto}
+.fcols h4{margin:0 0 8px;color:#fff}.fcols a,.fcols button{display:block;background:none;border:0;color:#bbb;font:inherit;font-size:14px;padding:3px 0;text-decoration:none;cursor:pointer;text-align:start}.fcols a:hover,.fcols button:hover{color:#fff}
+.fcopy{max-width:1100px;margin:0 auto;font-size:13px;color:#999;text-align:center;padding-top:10px;border-top:1px solid #333}
+.rv{border-top:1px solid var(--bd);padding:8px 0}.rv p{margin:4px 0}.vb{color:#067d62;font-size:12px;font-weight:700}
+.rs{background:none;border:0;font-size:28px;color:#bbb;cursor:pointer}.rs.on{color:#f5a623}
 </style>
 </head>
 <body>
@@ -156,18 +167,23 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
 </section>
 
 <main id="shop">
-  <div class="trust"><div>🚚 توصيل لكل المحافظات</div><div>💵 الدفع عند الاستلام</div><div>🔁 استبدال واسترجاع</div><div>🔒 طلب آمن ومتابعة برقم الطلب</div></div>
   <div class="cats" id="cats"></div>
   <div class="gn" id="gn"></div>
   <h2 id="ttl">كل المنتجات</h2>
   <div class="grid" id="grid"><div class="loading">جاري تحميل المنتجات...</div></div>
 </main>
 
-<footer>
-  <img src="logo.png" alt="RAVQEN"><br>
-  <span id="fbr">RAVQEN</span> © 2026 — للتواصل: <span dir="ltr" id="fph">01206930511</span><br>الدفع عند الاستلام أو فودافون كاش<br>
-  <button class="sk" id="trkf">تتبّع طلبك</button>
-  <div class="fl"><a href="policy.html#shipping">الشحن والدفع</a><a href="policy.html#returns">الاستبدال والاسترجاع</a><a href="policy.html#privacy">الخصوصية</a></div>
+<section class="feat"><div><b>🚚 شحن سريع</b><small>توصيل لكل المحافظات</small></div><div><b>✅ منتجات أصلية</b><small>جودة مضمونة</small></div><div><b>🔒 دفع آمن</b><small>عند الاستلام أو فودافون كاش</small></div><div><b>💬 دعم متواصل</b><small>رد سريع على استفساراتك</small></div></section>
+<footer class="ft">
+  <div class="ftop"><img src="logo.png" alt="RAVQEN"><div>📞 <span dir="ltr" id="fph">01206930511</span></div>
+    <div class="soc"><a id="fbk" hidden target="_blank" rel="noopener noreferrer">فيسبوك</a><a id="ins" hidden target="_blank" rel="noopener noreferrer">إنستجرام</a><a id="tkt" hidden target="_blank" rel="noopener noreferrer">تيك توك</a></div></div>
+  <div id="fad" class="fad" hidden></div>
+  <div class="fcols">
+    <div><h4>روابط سريعة</h4><button data-c="الكل">كل المنتجات</button><button data-c="تيشيرتات">تيشيرتات</button><button data-c="بناطيل">بناطيل</button><button data-c="جاكيتات">جاكيتات</button><button data-c="أحذية">أحذية</button></div>
+    <div><h4>طلباتك</h4><button id="trkf">تتبّع طلبي</button><button id="fcart">🛒 السلة</button></div>
+    <div><h4>المساعدة</h4><a href="policy.html#shipping">الشحن والدفع</a><a href="policy.html#returns">الاستبدال والاسترجاع</a><a href="policy.html#privacy">الخصوصية</a><a href="policy.html#faq">الأسئلة الشائعة</a></div>
+  </div>
+  <div class="fcopy"><span id="fbr">RAVQEN</span> © 2026 — جميع الحقوق محفوظة</div>
 </footer>
 
 <div id="pv"><div class="pvw"><button class="sm" id="pvx">← رجوع للمتجر</button><div id="pvc"></div></div></div>
@@ -256,6 +272,10 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
     <input id="fs" placeholder="الوصف تحت العنوان" maxlength="200">
     <input id="fsh" type="number" inputmode="decimal" placeholder="سعر الشحن (ج.م) — 0 يعني مجاني" min="0" max="10000">
     <input id="fvf" type="tel" inputmode="tel" placeholder="رقم فودافون كاش لاستلام التحويلات" maxlength="11" dir="ltr">
+    <input id="ffb" type="url" placeholder="رابط صفحة فيسبوك (https://...)" maxlength="300" dir="ltr">
+    <input id="fig" type="url" placeholder="رابط إنستجرام (https://...)" maxlength="300" dir="ltr">
+    <input id="ftk" type="url" placeholder="رابط تيك توك (https://...)" maxlength="300" dir="ltr">
+    <input id="fadr" placeholder="عنوان المتجر (اختياري)" maxlength="200">
     <label>🖼️ تغيير خلفية البانر (من المعرض):</label><input id="fbg" type="file" accept="image/*">
     <button id="fbgx">رجوع للخلفية الافتراضية</button>
     <button id="fss" class="add">حفظ الإعدادات</button>
