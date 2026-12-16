@@ -251,10 +251,11 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
 
 <div id="ad"><div class="panel">
   <button class="x" id="ax" aria-label="إغلاق">✕</button>
-  <div><button id="lo">تسجيل خروج</button> <button id="bk">⬇️ نسخة احتياطية</button></div>
+  <div><button id="lo">تسجيل خروج</button> <button id="bk">⬇️ نسخة احتياطية</button> <button id="bkc">📋 قائمة الأكواد</button></div>
   <strong>إضافة / تعديل منتج</strong>
   <div class="f">
     <input id="fn" placeholder="اسم المنتج" maxlength="120">
+    <input id="fsku" placeholder="كود المنتج SKU (اتركه فاضي ليتولّد تلقائياً)" maxlength="30" dir="ltr">
     <select id="fc"></select>
     <select id="fg"><option value="m">رجالي</option><option value="f">حريمي</option><option value="u">للجنسين</option></select>
     <input id="fp" type="number" inputmode="decimal" placeholder="السعر (ج.م)" min="1" max="1000000">
@@ -280,6 +281,8 @@ h2{display:flex;align-items:center;gap:8px}h2::after{content:"";flex:1;height:2p
     <button id="fbgx">رجوع للخلفية الافتراضية</button>
     <button id="fss" class="add">حفظ الإعدادات</button>
   </div>
+  <strong>رفع صور بالأكواد (دفعة واحدة)</strong>
+  <div class="f"><small>سمّي كل صورة بكود المنتج: TS-001.jpg أو TS-001-2.jpg للصورة التانية. حمّل «قائمة الأكواد» من فوق.</small><input id="fbulk" type="file" accept="image/*" multiple><small id="fbm"></small></div>
   <strong>المنتجات</strong>
   <div class="items" id="alist"></div>
   <small id="msg" hidden></small>
