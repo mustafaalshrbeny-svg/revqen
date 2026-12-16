@@ -1,7 +1,7 @@
 "use strict";
 var C = window.RQ_CONFIG || {};
 var SB_URL = C.SB_URL || "", SB_KEY = C.SB_KEY || "", BUCKET = "product-images", CACHE = "rq_cache_v2", LAST = "rq_last_order";
-var CATS = [["الكل","🛍️"],["تيشيرتات","👕"],["بناطيل","👖"],["ترنجات","🏃"],["جاكيتات","🧥"],["أحذية","👟"],["إكسسوارات","🧢"]];
+var CATS = [["الكل",""],["تيشيرتات",""],["بناطيل",""],["ترنجات",""],["جاكيتات",""],["أحذية",""],["إكسسوارات",""]];
 var COL = ["#dfe7f5","#f5e6df","#e2f0e3","#efe3f5","#f5f0d9","#dcecef"];
 var GOVS = ["القاهرة","الجيزة","الإسكندرية","الدقهلية","البحر الأحمر","البحيرة","الفيوم","الغربية","الإسماعيلية","المنوفية","المنيا","القليوبية","الوادي الجديد","السويس","الشرقية","أسوان","أسيوط","بني سويف","بورسعيد","دمياط","جنوب سيناء","كفر الشيخ","مطروح","الأقصر","قنا","شمال سيناء","سوهاج"];
 var PATH_RE = /^[A-Za-z0-9\/_.-]{1,200}$/, UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, PHONE_RE = /^01[0125][0-9]{8}$/;
@@ -21,7 +21,7 @@ function money(n) { return (Math.round(n * 100) / 100) + " ج.م"; }
 
 /* ---------- state ---------- */
 var D = { ann: "", t: "", s: "", bg: "", ship: 0, vf: "", products: [] };
-var cat = "الكل", q = "", gen = "", cart = {}, eid = null, gal = [], newB = [], bgBlob = null;
+var cat = "الكل", q = "", gen = "", lim = 24, cart = {}, eid = null, gal = [], newB = [], bgBlob = null;
 var isAdmin = false, idleT = null, factorId = null, pollT = null, OR = [], ofilter = "all", lastOrder = null;
 var sb = null;
 try { if (/^https:\/\//.test(SB_URL) && window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) { sb = null; }
@@ -69,10 +69,10 @@ async function load() {
   var ok = false;
   if (sb) {
     try {
-      var a = await Promise.all([
+      var a = await Promise.race([new Promise(function (_, rj) { setTimeout(function () { rj(new Error("timeout")); }, 7000); }), Promise.all([
         sb.from("products").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
         sb.from("site_settings").select("*").eq("id", 1).maybeSingle()
-      ]);
+      ])]);
       if (a[0].error) throw a[0].error;
       if (a[1].error) throw a[1].error;
       D = mapRows(a[0].data, a[1].data);
@@ -85,7 +85,8 @@ async function load() {
 
 /* ---------- storefront ---------- */
 function find(id) { return D.products.filter(function (p) { return p.id == id; })[0]; }
-function icon(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] == c) return CATS[i][1]; return "🛍️"; }
+var PH = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 14a5 5 0 1 1 5 5c-3 0-5 2-5 5v3M32 27 8 44h48z"/></svg>';
+function icon() { return PH; }
 function ox(p) {
   var h = "";
   if (p.z.length) h += '<select class="sz"><option value="">المقاس</option>' + p.z.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</select> ";
@@ -93,25 +94,26 @@ function ox(p) {
   return h + '<small class="perr err"></small>';
 }
 function render() {
-  var h = "";
+  var h = "", tot = 0;
   D.products.forEach(function (p, i) {
     if ((cat != "الكل" && p.c != cat) || (q && p.n.indexOf(q) < 0 && p.sku.indexOf(q.toUpperCase()) < 0) || (gen && p.g != "u" && p.g != gen)) return;
+    if (++tot > lim) return;
     var off = p.o > p.p, u = imgUrl(p.i);
     h += '<div class="p" data-id="' + esc(p.id) + '"><div class="img" data-o="' + esc(p.id) + '" style="background:' + COL[i % 6] + '">' +
       (off ? '<span class="bdg">-' + Math.round((1 - p.p / p.o) * 100) + "%</span>" : "") +
-      (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span style="font-size:64px">' + icon(p.c) + "</span>") +
+      (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span>' + icon(p.c) + "</span>") +
       "</div><h3 data-o=\"" + esc(p.id) + "\">" + esc(p.n) + "</h3>" +
       (p.g && p.g != "u" ? '<div class="tag">' + (p.g == "m" ? "رجالي" : "حريمي") + "</div>" : "") +
-      '<div class="stars">★★★★☆</div><div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" + ox(p) +
+      '<div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" + ox(p) +
       '<button class="add" data-a="' + esc(p.id) + '">أضف للسلة</button>' +
       '<button class="buy" data-b="' + esc(p.id) + '">اشترِ الآن</button></div>';
   });
-  $("grid").innerHTML = h || '<div class="empty">لا توجد نتائج</div>';
+  $("grid").innerHTML = (h || '<div class="empty">لا توجد نتائج</div>') + (tot > lim ? '<div style="grid-column:1/-1;text-align:center"><button class="sm" data-more="1">عرض المزيد (' + (tot - lim) + ")</button></div>" : "");
   $("ttl").textContent = cat == "الكل" ? "كل المنتجات" : cat;
   $("nav").innerHTML = CATS.map(function (c) { return '<button class="' + (c[0] == cat ? "on" : "") + '" data-c="' + esc(c[0]) + '">' + esc(c[0]) + "</button>"; }).join("");
   $("gn").innerHTML = [["x", "الكل"], ["m", "رجالي"], ["f", "حريمي"]].map(function (g) { return '<button class="' + ((g[0] == "x" ? "" : g[0]) == gen ? "on" : "") + '" data-g="' + g[0] + '">' + g[1] + "</button>"; }).join("");
   var bgu = imgUrl(D.bg) || "hero.jpg";
-  $("hero").style.backgroundImage = 'linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.7)),url("' + bgu + '")';
+  $("hero").style.backgroundImage = 'linear-gradient(rgba(23,43,58,.62),rgba(23,43,58,.78)),url("' + bgu + '")';
   $("ann").textContent = D.ann || ""; $("ann").hidden = !D.ann;
   $("heroT").textContent = D.t; $("heroP").textContent = D.s;
   $("rdv").hidden = !D.vf;
@@ -262,7 +264,7 @@ async function loadReviews(pid) {
     if (r.error) throw r.error;
     if (!$("rvl") || $("rvl").dataset.pid !== pid) return;
     var l = r.data || [], avg = l.length ? l.reduce(function (s, x) { return s + x.rating; }, 0) / l.length : 0;
-    $("rvh").textContent = l.length ? "⭐ " + avg.toFixed(1) + " من 5 (" + l.length + " تقييم)" : "لسه مفيش تقييمات — كن أول من يقيّم بعد استلام طلبك";
+    $("rvh").textContent = l.length ? " " + avg.toFixed(1) + " من 5 (" + l.length + " تقييم)" : "لسه مفيش تقييمات — كن أول من يقيّم بعد استلام طلبك";
     $("rvl").innerHTML = l.map(function (x) {
       var dt = ""; try { dt = new Date(x.created_at).toLocaleDateString("ar-EG"); } catch (e) {}
       return '<div class="rv"><div><b>' + esc(x.reviewer_name) + '</b> <span class="vb">✓ مشتري موثّق</span> <small>' + esc(dt) + '</small></div><div class="stars">' + stars(x.rating) + "</div>" + (x.comment ? "<p>" + esc(x.comment) + "</p>" : "") + "</div>";
@@ -302,11 +304,11 @@ function showProduct(id) {
       var u = imgUrl(o.x.i);
       return '<div class="sc" data-o="' + esc(o.x.id) + '"><div class="img" style="background:' + COL[k % 6] + '">' + (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span>' + icon(o.x.c) + "</span>") + '</div><div class="t">' + esc(o.x.n) + "<br><b>" + o.x.p + " ج.م</b></div></div>";
     }).join("");
-  $("pvc").innerHTML = '<div class="pvg"><div>' + main + th + '</div><div class="p pvbox" data-id="' + esc(p.id) + '"><h1 style="font-size:22px;margin:0">' + esc(p.n) + '</h1><div class="stars">★★★★☆</div><div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" +
+  $("pvc").innerHTML = '<div class="pvg"><div>' + main + th + '</div><div class="p pvbox" data-id="' + esc(p.id) + '"><h1 style="font-size:22px;margin:0">' + esc(p.n) + '</h1><div class="price">' + p.p + " ج.م" + (off ? " <s>" + p.o + "</s>" : "") + "</div>" +
     (p.d ? '<p style="margin:6px 0">' + esc(p.d).replace(/\n/g, "<br>") + "</p>" : "") +
     '<table class="spec">' + rows.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>" + ox(p) +
     '<button class="add" data-a="' + esc(p.id) + '">أضف للسلة</button><button class="buy" data-b="' + esc(p.id) + '">اشترِ الآن</button></div></div>' +
-    '<h2>التقييمات والتعليقات</h2><div class="cs"><div id="rvh"></div><small id="rvm"></small><button class="sm" data-rvw="1">✍️ اكتب تقييمك</button><div id="rvf" hidden><small>التقييم للعملاء اللي استلموا طلبهم (حالته «تم»). اكتب رقم طلبك وموبايلك للتأكد.</small><div>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="rs" data-rs="' + n + '">★</button>'; }).join("") + '</div><input class="fld" id="rvn" placeholder="اسمك" maxlength="40"><textarea class="fld" id="rvt" rows="3" maxlength="500" placeholder="رأيك في المنتج (اختياري)"></textarea><input class="fld" id="rvo" placeholder="رقم الطلب (RQ-XXXXXXXX)" maxlength="20" dir="ltr"><input class="fld" id="rvp" type="tel" inputmode="tel" placeholder="رقم الموبايل اللي اتطلب بيه" maxlength="14" dir="ltr"><button class="go" id="rvsend">إرسال التقييم</button></div><div id="rvl" data-pid="' + esc(p.id) + '"></div></div>' +
+    '<h2>التقييمات والتعليقات</h2><div class="cs"><div id="rvh"></div><small id="rvm"></small><button class="sm" data-rvw="1"> اكتب تقييمك</button><div id="rvf" hidden><small>التقييم للعملاء اللي استلموا طلبهم (حالته «تم»). اكتب رقم طلبك وموبايلك للتأكد.</small><div>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="rs" data-rs="' + n + '">★</button>'; }).join("") + '</div><input class="fld" id="rvn" placeholder="اسمك" maxlength="40"><textarea class="fld" id="rvt" rows="3" maxlength="500" placeholder="رأيك في المنتج (اختياري)"></textarea><input class="fld" id="rvo" placeholder="رقم الطلب (RQ-XXXXXXXX)" maxlength="20" dir="ltr"><input class="fld" id="rvp" type="tel" inputmode="tel" placeholder="رقم الموبايل اللي اتطلب بيه" maxlength="14" dir="ltr"><button class="go" id="rvsend">إرسال التقييم</button></div><div id="rvl" data-pid="' + esc(p.id) + '"></div></div>' +
     (sug ? '<h2>قد يعجبك أيضاً</h2><div class="sg">' + sug + "</div>" : "");
   document.title = p.n + " | " + (C.BRAND || ""); rvRate = 0; loadReviews(p.id);
   $("pv").classList.add("open"); $("pv").scrollTop = 0; document.body.style.overflow = "hidden";
@@ -320,7 +322,7 @@ function lst(s) {
 }
 function arender() {
   $("alist").innerHTML = D.products.map(function (p) {
-    return '<div class="it"><span>' + esc(p.n) + "<br><small>" + esc(p.sku) + " · " + p.p + " ج.م" + (p.o > p.p ? " (قبل " + p.o + ")" : "") + '</small></span><span><button data-e="' + esc(p.id) + '">✎</button> <button data-x="' + esc(p.id) + '">🗑</button></span></div>';
+    return '<div class="it"><span>' + esc(p.n) + "<br><small>" + esc(p.sku) + " · " + p.p + " ج.م" + (p.o > p.p ? " (قبل " + p.o + ")" : "") + '</small></span><span><button data-e="' + esc(p.id) + '">تعديل</button> <button data-x="' + esc(p.id) + '">حذف</button></span></div>';
   }).join("") || '<div class="empty">مفيش منتجات</div>';
 }
 function clearForm() {
@@ -492,7 +494,7 @@ function orender() {
       return "<div>• " + (i.sku ? "[" + esc(i.sku) + "] " : "") + esc(i.name) + (ot ? " (" + esc(ot) + ")" : "") + " × " + esc(i.qty) + " — " + money(i.unit_price * i.qty) + "</div>";
     }).join("");
     var dt = ""; try { dt = new Date(o.created_at).toLocaleString("ar-EG"); } catch (e) {}
-    var pay = o.payment_method === "vodafone_cash" ? "📱 فودافون كاش (من: " + esc(o.payment_ref) + ")" : "💵 الدفع عند الاستلام";
+    var pay = o.payment_method === "vodafone_cash" ? " فودافون كاش (من: " + esc(o.payment_ref) + ")" : " الدفع عند الاستلام";
     var msg = "مرحباً " + o.customer_name + "، بخصوص طلبك رقم " + o.order_no + " من RAVQEN";
     var btns = "";
     if (o.status !== "done") btns += '<button class="gd" data-oid="' + esc(o.id) + '" data-st="done">✓ تم</button>';
@@ -500,10 +502,10 @@ function orender() {
     if (o.status !== "new") btns += '<button data-oid="' + esc(o.id) + '" data-st="new">↩ رجّعه جديد</button>';
     return '<div class="oc"><div><b dir="ltr">' + esc(o.order_no) + '</b> <span class="st ' + esc(o.status) + '">' + esc(ST_LABEL[o.status] || o.status) + '</span></div><small>' + esc(dt) + "</small>" +
       "<div><b>" + esc(o.customer_name) + '</b> — <span dir="ltr">' + esc(o.phone) + "</span></div>" +
-      "<div>" + esc(o.governorate) + " — " + esc(o.address) + "</div>" + (o.notes ? "<div>📝 " + esc(o.notes) + "</div>" : "") +
+      "<div>" + esc(o.governorate) + " — " + esc(o.address) + "</div>" + (o.notes ? "<div> " + esc(o.notes) + "</div>" : "") +
       "<div>" + items + "</div><div>" + pay + "</div>" +
       '<div class="sum t"><span>الإجمالي (شامل الشحن ' + money(+o.shipping) + ')</span><span>' + money(+o.total) + "</span></div>" +
-      '<div class="row"><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(intl(o.phone)) + "?text=" + encodeURIComponent(msg) + '">💬 واتساب</a><a href="tel:' + esc(o.phone) + '">📞 اتصال</a>' + btns + "</div></div>";
+      '<div class="row"><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(intl(o.phone)) + "?text=" + encodeURIComponent(msg) + '"> واتساب</a><a href="tel:' + esc(o.phone) + '"> اتصال</a>' + btns + "</div></div>";
   }).join("") || '<div class="empty">مفيش طلبات</div>';
 }
 async function loadAdminReviews() {
@@ -513,7 +515,7 @@ async function loadAdminReviews() {
     if (r.error) throw r.error;
     $("olist").innerHTML = (r.data || []).map(function (x) {
       var p = find(x.product_id);
-      return '<div class="oc"><div><b>' + esc(x.reviewer_name) + "</b> — " + esc(p ? p.n : "") + '</div><div class="stars">' + stars(x.rating) + "</div>" + (x.comment ? "<div>" + esc(x.comment) + "</div>" : "") + '<div class="row"><button class="rj" data-rd="' + esc(x.id) + '">🗑 حذف</button></div></div>';
+      return '<div class="oc"><div><b>' + esc(x.reviewer_name) + "</b> — " + esc(p ? p.n : "") + '</div><div class="stars">' + stars(x.rating) + "</div>" + (x.comment ? "<div>" + esc(x.comment) + "</div>" : "") + '<div class="row"><button class="rj" data-rd="' + esc(x.id) + '"> حذف</button></div></div>';
     }).join("") || '<div class="empty">مفيش تعليقات</div>';
   } catch (e) { $("om").textContent = "تعذر تحميل التعليقات"; }
 }
@@ -599,19 +601,20 @@ async function doVerify() {
 function checkHash() { if (location.hash === "#admin" && sb) evalSession().then(function (on) { if (!on) openLogin(); }); }
 
 /* ---------- events ---------- */
-$("cats").innerHTML = CATS.slice(1).map(function (c) { return '<button class="cat" data-c="' + esc(c[0]) + '"><span>' + c[1] + "</span><strong>" + esc(c[0]) + "</strong></button>"; }).join("");
+$("cats").innerHTML = CATS.slice(1).map(function (c) { return '<button class="cat" data-c="' + esc(c[0]) + '"><strong>' + esc(c[0]) + "</strong></button>"; }).join("");
 $("fc").innerHTML = CATS.slice(1).map(function (c) { return "<option>" + esc(c[0]) + "</option>"; }).join("");
 
 document.addEventListener("click", function (e) {
   var d = e.target.dataset || {};
   if (isAdmin) armIdle();
-  if (d.g !== undefined && d.g !== "") { gen = d.g == "x" ? "" : d.g; render(); }
-  if (d.c) { cat = d.c; render(); window.scrollTo({ top: document.querySelector("main").offsetTop - 60, behavior: "smooth" }); }
+  if (d.g !== undefined && d.g !== "") { gen = d.g == "x" ? "" : d.g; lim = 24; render(); }
+  if (d.c) { cat = d.c; lim = 24; render(); window.scrollTo({ top: document.querySelector("main").offsetTop - 60, behavior: "smooth" }); }
   var op = e.target.closest && e.target.closest("[data-o]");
   if (op) location.hash = "p-" + op.dataset.o;
   if (d.th) { $("pmain").src = d.th; Array.prototype.forEach.call(document.querySelectorAll(".th[data-th]"), function (t) { t.classList.toggle("on", t === e.target); }); }
   if (d.gx !== undefined) { gal.splice(+d.gx, 1); galRender(); }
   if (d.gm !== undefined) { gal.unshift(gal.splice(+d.gm, 1)[0]); galRender(); }
+  if (d.more) { lim += 24; render(); }
   if (d.rvw) $("rvf").hidden = !$("rvf").hidden;
   if (d.rs) { rvRate = +d.rs; Array.prototype.forEach.call(document.querySelectorAll(".rs"), function (s) { s.classList.toggle("on", +s.dataset.rs <= rvRate); }); }
   if (e.target.id === "rvsend") sendReview();
@@ -640,7 +643,8 @@ document.addEventListener("click", function (e) {
     $("ad").querySelector(".panel").scrollTop = 0;
   }
 });
-$("q").addEventListener("input", function (e) { q = e.target.value.trim(); render(); });
+var qT;
+$("q").addEventListener("input", function (e) { var v = e.target.value.trim(); clearTimeout(qT); qT = setTimeout(function () { q = v; lim = 24; render(); }, 150); });
 $("cb").onclick = function () { $("drawer").classList.add("open"); };
 $("cx").onclick = function () { $("drawer").classList.remove("open"); };
 $("drawer").addEventListener("click", function (e) { if (e.target == this) this.classList.remove("open"); });
@@ -676,7 +680,7 @@ $("ff").onchange = async function () {
   this.value = "";
 };
 function galRender() {
-  $("fgal").innerHTML = gal.map(function (x, k) { return '<span class="gi"><img class="th" src="' + esc(imgUrl(x)) + '" alt=""><button data-gm="' + k + '">' + (k ? "⭐ رئيسية" : "الرئيسية") + '</button><button data-gx="' + k + '">✕</button></span>'; }).join("");
+  $("fgal").innerHTML = gal.map(function (x, k) { return '<span class="gi"><img class="th" src="' + esc(imgUrl(x)) + '" alt=""><button data-gm="' + k + '">' + (k ? " رئيسية" : "الرئيسية") + '</button><button data-gx="' + k + '">✕</button></span>'; }).join("");
   $("fimg").textContent = newB.length ? "+" + newB.length + " صورة جديدة هتترفع عند الحفظ" : "";
 }
 $("fbg").onchange = async function () {
