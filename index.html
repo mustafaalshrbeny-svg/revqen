@@ -172,6 +172,8 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
 .steps span.on{background:#123D32}.th.on{border-color:#123D32}.rs.on{color:#78A88A}.vb{color:#123D32}
 .err{color:#A83232}.ok{color:#123D32}.gn button.on{background:#172B3A;color:#F2F3EC}
 .oc .row .gd{background:#123D32;border-color:#123D32}.oc .row .wa{background:#78A88A;color:#172B3A;border-color:#78A88A}
+.stkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.sk2{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}.sk2 input{width:70px!important}
+.bdg.so{inset-inline-start:auto;inset-inline-end:6px;background:#172B3A}
 </style>
 </head>
 <body>
@@ -290,6 +292,7 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
     <input id="fo" type="number" inputmode="decimal" placeholder="السعر قبل الخصم (اختياري — لعمل عرض)" min="1" max="1000000">
     <input id="fz" placeholder="المقاسات مفصولة بفاصلة (مثال: S, M, L, XL)" maxlength="150">
     <input id="fk" placeholder="الألوان مفصولة بفاصلة (مثال: أسود, أبيض, زيتي)" maxlength="150">
+    <label>المخزون (الكمية المتاحة لكل مقاس ولون):</label><div id="fstk" class="stkg"></div>
     <textarea id="fd" class="fld" rows="4" maxlength="1500" placeholder="وصف ومواصفات المنتج (الخامة، القصّة، العناية بالغسيل...)"></textarea>
     <label> صور المنتج (حتى 8، الأولى هي الرئيسية):</label><input id="ff" type="file" accept="image/*" multiple><div id="fgal" class="ths"></div><small id="fimg"></small>
     <button id="fsave" class="add">إضافة المنتج</button> <button id="fcancel" hidden>إلغاء التعديل</button>
@@ -319,6 +322,9 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
 <div id="od"><div class="sheet">
   <button class="x" id="odx" aria-label="إغلاق">✕</button>
   <h2 style="margin:0"> الطلبات</h2>
+  <div class="cs"><strong>تقرير الجرد الشهري (Excel)</strong><small>يضم الطلبات المُسلَّمة (حالة «تم») في الشهر: ملخص الكميات والمبيعات لكل كود، وتفاصيل الطلبات، والمخزون الحالي.</small>
+    <input class="fld" id="rmo" type="month"><button class="go" id="rxl">تنزيل تقرير الجرد</button><small id="rxm"></small></div>
+  <small>إلغاء الطلب يحذفه نهائياً (مع بنوده) ويرجّع المخزون.</small>
   <div class="gn" id="ogn"></div>
   <small id="om" class="err"></small>
   <div id="olist" style="display:flex;flex-direction:column;gap:10px"></div>
