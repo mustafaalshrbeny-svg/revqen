@@ -66,6 +66,20 @@ function loadFallback() {
   var f = JSON.parse($("fallback").textContent);
   return cleanSite({ ann: f.ann || "", t: f.t, s: f.s, bg: "", ship: 0, vf: "", products: f.products.map(clean) });
 }
+var loadErr = "";
+function sqlHint(m) {
+  var t = [[/product_variants/, "stock.sql"], [/sku/, "sku.sql"], [/images|description/, "product-details.sql"], [/delivered_at/, "archive.sql"], [/facebook_url|instagram_url|tiktok_url|address/, "update-reviews-social.sql"], [/shipping_fee|vodafone/, "orders.sql"]];
+  for (var i = 0; i < t.length; i++) if (t[i][0].test(m)) return t[i][1];
+  return "";
+}
+var lastOk = true;
+function showLoadErr() {
+  var el = $("lerr"); if (!el) return;
+  if (lastOk || !isAdmin) { el.hidden = true; return; }
+  var h = sqlHint(loadErr);
+  el.textContent = "تنبيه للمالك: تحميل البيانات من قاعدة البيانات فشل، فبتشوف نسخة قديمة محفوظة وأي تعديل مش هيظهر." + (h ? " السبب غالباً: ملف " + h + " مش متشغّل في Supabase." : " السبب: " + String(loadErr).slice(0, 90));
+  el.hidden = false;
+}
 async function load() {
   var ok = false;
   if (sb) {
@@ -78,10 +92,10 @@ async function load() {
       if (a[1].error) throw a[1].error;
       D = mapRows(a[0].data, a[1].data);
       saveCache(); ok = true;
-    } catch (e) {}
-  }
+    } catch (e) { loadErr = (e && e.message) || "خطأ غير معروف"; }
+  } else { loadErr = "غير متصل بقاعدة البيانات"; }
   if (!ok) D = loadCache() || loadFallback();
-  render(); cartRender(); if (isAdmin) arender();
+  lastOk = ok; render(); cartRender(); if (isAdmin) arender(); showLoadErr();
 }
 
 /* ---------- storefront ---------- */
@@ -337,7 +351,8 @@ function showProduct(id) {
 function route() { var m = /^#p-([0-9a-f-]{36})$/i.exec(location.hash); if (m) showProduct(m[1]); else hidePV(); }
 
 /* ---------- admin: products & settings ---------- */
-function note(t, good) { var m = $("msg"); m.textContent = t; m.className = good ? "ok" : "err"; m.hidden = false; }
+var noteT;
+function note(t, good) { var m = $("msg"); m.textContent = t; m.className = good ? "ok" : "err"; m.hidden = false; clearTimeout(noteT); noteT = setTimeout(function () { m.hidden = true; }, 12000); }
 function lst(s) {
   return s.split(/[,،]/).map(function (x) { return x.replace(/[|]/g, "").trim().slice(0, 20); }).filter(Boolean).slice(0, 15);
 }
@@ -400,7 +415,7 @@ async function saveProduct() {
   if (!(p > 0 && p <= 1000000)) { note("السعر غير صحيح"); return; }
   if (o && !(o > p && o <= 1000000)) { note("السعر قبل الخصم لازم يكون أكبر من السعر الحالي"); return; }
   var b = $("fsave"); b.disabled = true; $("msg").hidden = true;
-  var ups = [];
+  var ups = [], saved = false;
   try {
     var old = eid ? find(eid) : null;
     var row = { name: n, category: $("fc").value, gender: $("fg").value, sizes: lst($("fz").value), colors: lst($("fk").value), price: p, old_price: o || null };
@@ -417,6 +432,7 @@ async function saveProduct() {
       r = await sb.from("products").insert(row);
     }
     if (r.error) throw r.error;
+    saved = true; if (!eid) eid = row.id;
     var pid = eid || row.id, want = combos().map(function (x) { return { product_id: pid, size: x[0], color: x[1], stock: stk[x[0] + "|" + x[1]] || 0 }; });
     var u = await sb.from("product_variants").upsert(want, { onConflict: "product_id,size,color" });
     if (u.error) throw u.error;
@@ -428,8 +444,8 @@ async function saveProduct() {
     if (old) old.im.concat(old.i ? [old.i] : []).forEach(function (x) { if (imgs.indexOf(x) < 0) removeImg(x); });
     clearForm(); await load(); note("تم الحفظ ✓", true);
   } catch (e) {
-    ups.forEach(removeImg);
-    note(errMsg(e));
+    if (!saved) ups.forEach(removeImg);
+    note(saved ? "المنتج اتحفظ لكن حصلت مشكلة في المخزون (" + String((e && e.message) || "").slice(0, 70) + ") — شغّل stock.sql ثم اضغط حفظ تاني" : errMsg(e));
   }
   b.disabled = false;
 }
@@ -467,7 +483,7 @@ async function saveSettings() {
 function groupBySku(names, map) {
   var groups = {}, bad = [];
   names.forEach(function (n) {
-    var b = n.replace(/\.[^.]+$/, "").toUpperCase(), ix = 1, m;
+    var b = n.replace(/\.[^.]+$/, "").replace(/\s*\((\d)\)\s*$/, "-$1").trim().toUpperCase(), ix = 1, m;
     if (!map[b]) { m = /^(.+)[-_]([1-8])$/.exec(b); if (m && map[m[1]]) { b = m[1]; ix = +m[2]; } else { bad.push(n); return; } }
     (groups[b] = groups[b] || []).push({ n: n, ix: ix });
   });
@@ -479,7 +495,8 @@ async function bulkUpload() {
   var map = {}, byName = {}, e = $("fbm");
   D.products.forEach(function (p) { if (p.sku) map[p.sku] = p; });
   fs.forEach(function (f) { byName[f.name] = f; });
-  var gr = groupBySku(fs.map(function (f) { return f.name; }), map), bad = gr.bad.slice(), codes = Object.keys(gr.groups), done = 0, imgs = 0;
+  if (!Object.keys(map).length) { e.textContent = "المنتجات ملهاش أكواد — شغّل sku.sql في Supabase أولاً"; return; }
+  var gr = groupBySku(fs.map(function (f) { return f.name; }), map), bad = gr.bad.slice(), codes = Object.keys(gr.groups), done = 0, imgs = 0, lastEr = "";
   for (var i = 0; i < codes.length; i++) {
     var p = map[codes[i]], base = p.im.length ? p.im : (p.i ? [p.i] : []), ups = [];
     var g = gr.groups[codes[i]].sort(function (a, b) { return a.ix - b.ix; }).slice(0, Math.max(8 - base.length, 0));
@@ -490,9 +507,9 @@ async function bulkUpload() {
       var all = base.concat(ups), r = await sb.from("products").update({ images: all, image_path: all[0] }).eq("id", p.id);
       if (r.error) throw r.error;
       done++; imgs += ups.length;
-    } catch (er) { ups.forEach(removeImg); bad.push(codes[i]); }
+    } catch (er) { ups.forEach(removeImg); bad.push(codes[i]); lastEr = (er && er.message) || "خطأ"; }
   }
-  e.textContent = "تم ربط " + imgs + " صورة بـ " + done + " منتج" + (bad.length ? " — لم تُربط: " + bad.slice(0, 8).join("، ") + (bad.length > 8 ? " ..." : "") : "");
+  e.textContent = "تم ربط " + imgs + " صورة بـ " + done + " منتج" + (bad.length ? " — لم تُربط: " + bad.slice(0, 8).join("، ") + (bad.length > 8 ? " ..." : "") : "") + (lastEr ? " — السبب: " + lastEr.slice(0, 80) : "") + (bad.length && D.products[0] ? " — الاسم الصحيح مثل: " + D.products[0].sku + ".jpg" : "");
   await load();
 }
 function skuCsv() {
@@ -665,7 +682,7 @@ function setAdmin(on) {
   isAdmin = !!on; $("adm").hidden = !on; $("ordb").hidden = !on;
   if (!on) { $("ad").classList.remove("open"); $("od").classList.remove("open"); OR = []; obadge(); clearInterval(pollT); pollT = null; }
   else if (!was) { loadOrders(); clearInterval(pollT); pollT = setInterval(loadOrders, 60000); }
-  armIdle();
+  armIdle(); showLoadErr();
 }
 async function evalSession() {
   if (!sb) return false;

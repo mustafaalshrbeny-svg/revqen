@@ -174,9 +174,13 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
 .oc .row .gd{background:#123D32;border-color:#123D32}.oc .row .wa{background:#78A88A;color:#172B3A;border-color:#78A88A}
 .stkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.sk2{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}.sk2 input{width:70px!important}
 .bdg.so{inset-inline-start:auto;inset-inline-end:6px;background:#172B3A}
+.lerr{background:#A83232;color:#fff;padding:9px 14px;text-align:center;font-size:14px;position:sticky;top:0;z-index:60}
+#msg{position:fixed;inset-inline:12px;bottom:14px;z-index:70;background:#172B3A;color:#F2F3EC;padding:11px 14px;border-radius:8px;font-size:14px;box-shadow:0 4px 18px #0006;text-align:center}
+#msg.err{background:#A83232;color:#fff}#msg.ok{background:#123D32;color:#fff}
 </style>
 </head>
 <body>
+<div id="lerr" class="lerr" hidden></div>
 <header>
   <div class="ann" id="ann" hidden></div>
   <div class="top">
