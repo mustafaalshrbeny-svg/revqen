@@ -177,6 +177,8 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
 .lerr{background:#A83232;color:#fff;padding:9px 14px;text-align:center;font-size:14px;position:sticky;top:0;z-index:60}
 #msg{position:fixed;inset-inline:12px;bottom:14px;z-index:70;background:#172B3A;color:#F2F3EC;padding:11px 14px;border-radius:8px;font-size:14px;box-shadow:0 4px 18px #0006;text-align:center}
 #msg.err{background:#A83232;color:#fff}#msg.ok{background:#123D32;color:#fff}
+.lt{width:42px;height:42px;object-fit:cover;border-radius:6px;background:var(--bg);border:1px solid var(--bd);flex:none;display:inline-block}
+.phb{cursor:pointer;display:inline-block}
 </style>
 </head>
 <body>
@@ -316,9 +318,11 @@ nav{background:#123D32}nav button.on,nav button:hover{border-color:#F2F3EC}
     <button id="fbgx">رجوع للخلفية الافتراضية</button>
     <button id="fss" class="add">حفظ الإعدادات</button>
   </div>
-  <strong>رفع صور بالأكواد (دفعة واحدة)</strong>
+  <strong>رفع صور بالأكواد (للمتقدمين، اختياري)</strong>
   <div class="f"><small>سمّي كل صورة بكود المنتج: TS-001.jpg أو TS-001-2.jpg للصورة التانية. حمّل «قائمة الأكواد» من فوق.</small><input id="fbulk" type="file" accept="image/*" multiple><small id="fbm"></small></div>
   <strong>المنتجات</strong>
+  <small>أسهل طريقة للصور: اضغط «إضافة صور» جنب أي منتج واختار صوره من الجهاز، وخلاص.</small>
+  <button class="sm" id="fni" type="button"></button>
   <div class="items" id="alist"></div>
   <small id="msg" hidden></small>
 </div></div>

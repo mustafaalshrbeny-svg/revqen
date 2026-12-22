@@ -356,9 +356,14 @@ function note(t, good) { var m = $("msg"); m.textContent = t; m.className = good
 function lst(s) {
   return s.split(/[,،]/).map(function (x) { return x.replace(/[|]/g, "").trim().slice(0, 20); }).filter(Boolean).slice(0, 15);
 }
+var noImgOnly = false;
+function hasImg(p) { return !!(p.i || p.im.length); }
 function arender() {
-  $("alist").innerHTML = D.products.map(function (p) {
-    return '<div class="it"><span>' + esc(p.n) + "<br><small>" + esc(p.sku) + " · " + p.p + " ج.م · مخزون " + (totalStock(p) >= 999 ? "—" : totalStock(p)) + (p.o > p.p ? " (قبل " + p.o + ")" : "") + '</small></span><span><button data-e="' + esc(p.id) + '">تعديل</button> <button data-x="' + esc(p.id) + '">حذف</button></span></div>';
+  var miss = D.products.filter(function (p) { return !hasImg(p); }).length;
+  $("fni").textContent = noImgOnly ? "عرض كل المنتجات" : "المنتجات بدون صور فقط (" + miss + ")";
+  $("alist").innerHTML = D.products.filter(function (p) { return !noImgOnly || !hasImg(p); }).map(function (p) {
+    var u = imgUrl(p.im[0] || p.i);
+    return '<div class="it"><span style="display:flex;gap:8px;align-items:center">' + (u ? '<img class="lt" src="' + esc(u) + '" alt="">' : '<span class="lt"></span>') + '<span>' + esc(p.n) + "<br><small>" + esc(p.sku) + " · " + p.p + " ج.م · مخزون " + (totalStock(p) >= 999 ? "—" : totalStock(p)) + (p.o > p.p ? " (قبل " + p.o + ")" : "") + '</small></span></span><span><label class="sm phb">' + (hasImg(p) ? "+ صور" : "إضافة صور") + '<input type="file" accept="image/*" multiple hidden data-pu="' + esc(p.id) + '"></label> <button data-e="' + esc(p.id) + '">تعديل</button> <button data-x="' + esc(p.id) + '">حذف</button></span></div>';
   }).join("") || '<div class="empty">مفيش منتجات</div>';
 }
 function combos() {
@@ -479,6 +484,19 @@ async function saveSettings() {
     await load(); note("تم حفظ الإعدادات ✓", true);
   } catch (e) { if (newPath) removeImg(newPath); note(errMsg(e)); }
   b.disabled = false;
+}
+async function productPhotos(inp) {
+  var fs = Array.prototype.slice.call(inp.files || []), p = find(inp.dataset.pu); inp.value = "";
+  if (!fs.length || !p || !isAdmin || !sb) return;
+  var base = p.im.length ? p.im : (p.i ? [p.i] : []), ups = [];
+  if (base.length + fs.length > 8) { note("الحد الأقصى 8 صور للمنتج (عنده " + base.length + ")"); return; }
+  note("جاري رفع " + fs.length + " صورة لـ " + p.n + " ...", true);
+  try {
+    for (var k = 0; k < fs.length; k++) ups.push(await uploadImg(await shrink(fs[k], 800, 0.78), "products"));
+    var all = base.concat(ups), r = await sb.from("products").update({ images: all, image_path: all[0] }).eq("id", p.id);
+    if (r.error) throw r.error;
+    await load(); note("تم رفع الصور لـ " + p.n + " ✓", true);
+  } catch (e) { ups.forEach(removeImg); note("تعذر رفع الصور: " + String((e && e.message) || "").slice(0, 80)); }
 }
 function groupBySku(names, map) {
   var groups = {}, bad = [];
@@ -790,7 +808,7 @@ document.addEventListener("click", function (e) {
 });
 $("fz").addEventListener("input", stkRender); $("fk").addEventListener("input", stkRender);
 $("fstk").addEventListener("input", function (e) { var k = e.target.dataset.sk; if (k != null) stk[k] = Math.max(0, Math.min(100000, parseInt(e.target.value, 10) || 0)); });
-document.addEventListener("change", function (e) { var c = e.target.classList; if (c && (c.contains("sz") || c.contains("cl"))) pvUpdate(); });
+document.addEventListener("change", function (e) { if (e.target.dataset && e.target.dataset.pu) { productPhotos(e.target); return; } var c = e.target.classList; if (c && (c.contains("sz") || c.contains("cl"))) pvUpdate(); });
 stkRender();
 var qT;
 $("q").addEventListener("input", function (e) { var v = e.target.value.trim(); clearTimeout(qT); qT = setTimeout(function () { q = v; lim = 24; render(); }, 150); });
@@ -820,6 +838,7 @@ $("bk").onclick = backup;
 $("rxl").onclick = monthReport;
 (function () { var d = new Date(); $("rmo").value = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); })();
 $("bkc").onclick = skuCsv;
+$("fni").onclick = function () { noImgOnly = !noImgOnly; arender(); };
 $("fbulk").onchange = bulkUpload;
 $("ff").onchange = async function () {
   var fs = Array.prototype.slice.call(this.files || []);
